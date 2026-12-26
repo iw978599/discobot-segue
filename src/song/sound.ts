@@ -13,6 +13,10 @@ import type { Recording } from '@app/services/clipRecordings';
 
 // The song's sound, made by Discobot's own export. A song's imported samples come from the file that was
 // opened, or from Discobot's store when it is on this device; nothing is ever written to that store.
+// Discobot's renderer pauses the browser's offline render to say how far it is, and not every browser can
+// (Firefox cannot). There a pause that never comes is asked for instead: no progress, and the same sound.
+if (typeof OfflineAudioContext !== 'undefined' && !OfflineAudioContext.prototype.suspend) OfflineAudioContext.prototype.suspend = () => new Promise<void>(() => undefined);
+
 export interface Missing { samples: number; guests: string[] }
 
 const decode = async (data: ArrayBuffer): Promise<Recording> => {
