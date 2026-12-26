@@ -9,6 +9,7 @@ import { trackOf } from './mix/track';
 import { Stopped, joinSound, missingFrom, mixMp3 } from './mix/mixdown';
 import { openWanted, readSet, sourceOf, writeSet } from './set';
 import { drawMix, inkOf } from './roll';
+import { watch } from './watch';
 
 const KEEP = 'discobot_segue_v1', MOST = 24;
 let entries: Entry[] = [], joins: Array<Join | null> = [], plan: Plan = planOf({ entries: [], joins: [] });
@@ -134,7 +135,8 @@ async function makeMix() {
     const tracks = made.pieces.map((piece, index) => `${clock(piece.start)} ${set.entries[index].track.title}${set.entries[index].track.by ? ` by ${set.entries[index].track.by}` : ''}`);
     finished.replaceChildren(player, h('div', { class: 'after' },
       h('button', { class: 'go', onClick: () => download(blob, 'Segue mix.mp3') }, 'Download MP3'),
-      h('button', { onClick: () => { navigator.clipboard.writeText(tracks.join('\n')).then(() => say('Track list copied.'), () => say('The track list could not be copied in this browser.')); } }, 'Copy Track List')));
+      h('button', { onClick: () => { navigator.clipboard.writeText(tracks.join('\n')).then(() => say('Track list copied.'), () => say('The track list could not be copied in this browser.')); } }, 'Copy Track List'),
+      h('button', { onClick: () => { watch(set, made, blob, say); } }, 'Watch in Mirrorball')));
     finished.hidden = false;
     say(`Done: ${clock(made.seconds)}, ${Math.round(blob.size / 1048576)} MB. Press anywhere on the picture to play from there.`);
   } catch (cause) { failed(cause, 'The mix could not be made.'); }

@@ -63,6 +63,15 @@ test('two songs become one file: as long as it says, loud enough, never clipped,
   const download = page.waitForEvent('download');
   await press(page, 'Download MP3');
   expect((await download).suggestedFilename()).toBe('Segue mix.mp3');
+  // Mirrorball is beside this page on the same site; here a page stands in for it and takes what it is given.
+  await page.context().route('**/discobot-mirrorball/**', route => route.fulfill({ contentType: 'text/html', body: '<script>const c = new BroadcastChannel("mirrorball-mix-" + location.hash.slice(5)); c.onmessage = ({ data }) => { if (data.type === "mix") { window.got = { songs: data.score.sections.map(s => s.name), notes: data.score.notes.length, bytes: data.sound.size }; c.postMessage({ type: "taken" }); } }; c.postMessage({ type: "ready" });</script>' }));
+  const opening = page.context().waitForEvent('page');
+  await press(page, 'Watch in Mirrorball');
+  const other = await opening;
+  await expect(status(page)).toContainText('Mirrorball has the mix.');
+  const got = await other.evaluate(() => (window as any).got);
+  expect(got.songs).toEqual(['Velvet Filter', 'Copper Meridian']); expect(got.notes).toBeGreaterThan(100); expect(got.bytes).toBeGreaterThan(1_000_000);
+  await other.close();
   // Changed, the set is no longer the one the file is of.
   await page.locator('.join').getByRole('button', { name: 'Cut', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Download MP3', exact: true })).toHaveCount(0);

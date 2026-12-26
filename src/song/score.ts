@@ -49,8 +49,9 @@ export const heardBars = (project: ProjectState) => applySceneMutes(
   project.drumKitMix,
 );
 
-export function scoreOf(project: ProjectState): Score {
-  const bars = heardBars(project), tempo = project.tempo, whole = 240 / tempo;
+// `bars` is given for a song played some other way than its own: cut short, moved in key, or with parts left out.
+export function scoreOf(project: ProjectState, bars = heardBars(project)): Score {
+  const tempo = project.tempo, whole = 240 / tempo;
   const times = barTimes(
     bars.map(bar => bar.signature), whole,
     bars.map(bar => (bar.tempo ? tempo / bar.tempo : 1)),

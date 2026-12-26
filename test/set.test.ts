@@ -4,6 +4,7 @@ import { openWanted, readSet, writeSet } from '../src/set';
 import { gainAt, joinFor, newEntry, planOf, type Entry, type JoinStyle, type MixSet } from '../src/mix/plan';
 import { aroundJoin } from '../src/mix/mixdown';
 import { trackOf } from '../src/mix/track';
+import { mixScore } from '../src/mix/mixScore';
 import { openDemo } from '../src/song/sources';
 
 const make = async (ids: string[]): Promise<MixSet> => {
@@ -39,4 +40,17 @@ test('a join heard on its own is the same join as in the mix', async () => {
     for (let time = 0; time < plan.seconds; time += 0.5) for (const [near, far] of [[a, whole.pieces[index]], [b, whole.pieces[index + 1]]]) if (time >= near.start && time < near.start + near.seconds) assert.ok(Math.abs(gainAt(near.gains, time - near.start) - gainAt(far.gains, time + skip - far.start)) < 1e-6, `${style} ${time}`);
     assert.ok(plan.seconds < 60, `${plan.seconds} s`);
   }
+});
+test('the notes of a mix are the notes that are played in it, song after song', async () => {
+  const set = await make(['velvet-filter', 'copper-meridian', 'paper-clicks']), plan = planOf(set), score = mixScore(set, plan);
+  assert.deepEqual(score.sections.map(section => section.name), ['Velvet Filter', 'Copper Meridian', 'Paper Clicks']);
+  score.sections.forEach((section, index) => assert.ok(section.end > section.start && Math.abs(section.end - (score.sections[index + 1]?.start ?? score.seconds)) < 1e-6));
+  assert.ok(score.bars.every((time, index) => !index || time > score.bars[index - 1] + 0.5), 'no bar twice');
+  assert.ok(score.notes.every(note => note.lane < score.lanes.length && note.start >= 0 && note.start <= score.seconds + 0.5));
+  // In a blend one kick is heard at a time, so no two fall together.
+  const kicks = score.hits.filter(hit => hit.row === 'kick'); assert.ok(kicks.length > 300);
+  assert.ok(kicks.every((hit, index) => !index || hit.time - kicks[index - 1].time > 0.02));
+  // Moved a tone up, the second song's notes are drawn a tone up.
+  const alone = { entries: [{ ...set.entries[1], shift: 0 }], joins: [] }, moved = { entries: [{ ...set.entries[1], shift: 2 }], joins: [] };
+  assert.equal(mixScore(moved, planOf(moved)).low, mixScore(alone, planOf(alone)).low + 2);
 });

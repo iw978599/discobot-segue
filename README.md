@@ -7,7 +7,8 @@ One unbroken mix out of several [Discobot](https://github.com/iw978599/discobot)
 A DJ works with finished recordings, so matching two songs means stretching one of them. A Discobot song is
 still notes, so Segue plays both songs again: at one tempo that slides from the first to the second, with the
 second moved by a semitone or two if the keys would clash, and with the kick and bass handed over on the bar.
-Then it makes an MP3 of the whole set.
+Then it makes an MP3 of the whole set, which can also be watched, or made into a video, in
+[Mirrorball](https://github.com/iw978599/discobot-mirrorball).
 
 Songs come from a link, a project file, the projects Discobot keeps in the same browser, or Discobot's sample
 songs. Everything happens in the browser and nothing is uploaded. A link to a set holds only which songs, which
