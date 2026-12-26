@@ -61,11 +61,14 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 56px; al
 .adding, .adding > * { display: grid; gap: 8px; }
 .adding { gap: 22px; }
 .pair { display: flex; gap: 6px; } .pair input { flex: 1; min-width: 0; }
-.samples { display: grid; max-height: 460px; overflow: auto; }
-.samples button { display: grid; justify-items: start; padding: 8px 4px; border: 0; border-top: 1.5px solid var(--edge); border-radius: 0; text-align: left; }
+.samples { max-height: 520px; overflow: auto; }
+.samples button { display: grid; width: 100%; justify-items: start; padding: 8px 4px; border: 0; border-top: 1.5px solid var(--edge); border-radius: 0; text-align: left; }
 .samples span { color: var(--quiet); font-weight: 400; }
 .samples button:focus-visible { outline-offset: -3px; }
-input[type='file'] { max-width: 100%; }
+.files { position: relative; }
+.files input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.files label { justify-self: start; padding: 8px 14px; border: 1.5px solid var(--word); border-radius: 3px; font-weight: 600; cursor: pointer; }
+.files input:focus-visible + label { outline: 3px solid #1f6bff; outline-offset: 2px; }
 footer { margin-top: 56px; color: var(--quiet); }
 
 @media (max-width: 900px) {

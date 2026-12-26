@@ -61,7 +61,7 @@ function songRow(entry: Entry, index: number) {
   const at = (seconds: number) => clock(seconds);
   const blocks = h('div', { class: 'blocks', 'aria-hidden': 'true' }, ...track.sections.map(section => { const block = h('span', { class: section.bar + section.bars <= entry.from || section.bar >= entry.to ? 'out' : '' }, section.name); block.style.flexGrow = String(section.bars); return block; }));
   const starts = track.sections.map((section, place): [number, string] => [section.bar, `${place + 1}. ${section.name}`]), ends = track.sections.map((section, place): [number, string] => [section.bar + section.bars, `${place + 1}. ${section.name}`]);
-  const extra = (options: Array<[number, string]>, value: number): Array<[number, string]> => (options.some(([bar]) => bar === value) ? options : [...options, [value, `Bar ${value}`]]);
+  const extra = (options: Array<[number, string]>, value: number): Array<[number, string]> => (options.some(([bar]) => bar === value) ? options : [...options, [value, `Bar ${options === starts ? value + 1 : value}`]]);
   const move = (by: number) => { const next = [...entries]; [next[index], next[index + by]] = [next[index + by], next[index]]; entries = next; joins = []; changed(); focusOn(by < 0 ? `Move ${track.title} Up` : `Move ${track.title} Down`); };
   const row = h('li', { class: 'song' },
     h('div', { class: 'title' }, h('h2', {}, track.title), h('p', {}, [track.by ? `by ${track.by}` : '', `${Math.round(track.project.tempo)} BPM`, track.key ? keyName(moved(track.key, entry.shift)) : '', `at ${at(plan.pieces[index].start)}`].filter(Boolean).join(', '))),
@@ -100,8 +100,8 @@ function rows() {
   if (held) focusOn(held);
 }
 
-function hush() { heard?.source.stop(); heard = null; making = null; for (const button of list.querySelectorAll('.hear')) button.textContent = 'Hear It'; }
-let turn = 0;
+function hush() { preview?.abort(); preview = null; heard?.source.stop(); heard = null; making = null; for (const button of list.querySelectorAll('.hear')) button.textContent = 'Hear It'; }
+let turn = 0, preview: AbortController | null = null;
 async function hearJoin(index: number) {
   const again = heard?.index === index || making === index, mine = ++turn;
   hush();
@@ -110,9 +110,10 @@ async function hearJoin(index: number) {
   context ??= new AudioContext();
   void context.resume();
   const button = list.querySelector<HTMLButtonElement>(`[data-join='${index}'] .hear`)!;
+  const control = preview = new AbortController();
   making = index; button.textContent = 'Getting Ready';
   try {
-    const buffer = await joinSound(setNow(), index, () => { if (mine !== turn) throw new Stopped(); });
+    const buffer = await joinSound(setNow(), index, () => undefined, control.signal);
     if (mine !== turn) return;
     const source = context.createBufferSource(); source.buffer = buffer; source.connect(context.destination); source.start();
     making = null; heard = { source, index }; button.textContent = 'Stop';
@@ -157,7 +158,7 @@ const files = h('input', { type: 'file', id: 'files', accept: '.json,application
 const mine = h('div', { class: 'mine', hidden: true });
 const adding = h('section', { class: 'adding', 'aria-labelledby': 'adding' }, h('h2', { id: 'adding' }, 'Add songs'),
   h('form', { onSubmit: (event: Event) => { event.preventDefault(); if (!link.value.trim()) return; const text = link.value; void add(openLink(text)).then(() => { link.value = ''; }); } }, h('label', { for: 'link' }, 'Link to a Discobot song'), h('div', { class: 'pair' }, link, h('button', {}, 'Add'))),
-  h('div', {}, h('label', { for: 'files' }, 'Project files'), files),
+  h('div', { class: 'files' }, files, h('label', { for: 'files' }, 'Choose Project Files')),
   mine,
   h('div', {}, h('h3', {}, "Discobot's sample songs"), h('div', { class: 'samples' }, ...DEMO_SONGS.map(song => h('button', { 'aria-label': `Add ${song.name}`, onClick: () => { void add(openDemo(song.id)); } }, h('b', {}, song.name), h('span', {}, song.genre))))));
 const empty = h('div', { class: 'empty' }, h('p', {}, 'Your set is empty. Add songs, or begin with four that go well together.'), h('button', { class: 'go', onClick: () => { void add(...['silver-satellite', 'copper-meridian', 'velvet-filter', 'paper-clicks'].map(openDemo)); } }, 'Start With Four Songs'));

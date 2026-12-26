@@ -43,9 +43,11 @@ test('two songs become one file: as long as it says, loud enough, never clipped,
   const { errors } = await open(page, '#set=demo~velvet-filter.24.48.0.b8!demo~copper-meridian.16.40.0');
   await expect(page.locator('.song')).toHaveCount(2);
   const [, minutes, seconds] = (await page.locator('.length').textContent())!.match(/(\d+):(\d\d)$/)!, told = Number(minutes) * 60 + Number(seconds);
+  const began = Date.now();
   await press(page, 'Make the Mix');
   await expect(page.getByRole('progressbar')).toBeVisible();
   await expect(status(page)).toContainText('Done: ', { timeout: 150_000 });
+  console.log(`made ${told} s of mix in ${((Date.now() - began) / 1000).toFixed(1)} s`);
   await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-made.png`), fullPage: true });
   const found = await page.evaluate(async () => {
     const data = await (await fetch(document.querySelector('audio')!.src)).arrayBuffer(), sound = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(data), channel = sound.getChannelData(0), rate = sound.sampleRate;
@@ -83,9 +85,9 @@ test('a join is heard on its own, and a mix can be stopped', async ({ page }) =>
 
 test('a project file goes in, and what is not a song is refused in words', async ({ page }) => {
   await open(page);
-  await page.getByLabel('Project files').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('nonsense') });
+  await page.getByLabel('Choose Project Files').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('nonsense') });
   await expect(status(page)).toContainText('That is not a Discobot project file.');
-  await page.getByLabel('Project files').setInputFiles('test/browser/made/song.json');
+  await page.getByLabel('Choose Project Files').setInputFiles('test/browser/made/song.json');
   await expect(page.locator('.song h2')).toHaveText(['Cathedral']);
   await page.getByLabel('Link to a Discobot song').fill('https://example.com/song');
   await press(page, 'Add');

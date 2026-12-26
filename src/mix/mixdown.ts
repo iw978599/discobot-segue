@@ -15,16 +15,37 @@ export const missingFrom = async (track: Track): Promise<Missing> => (await read
 export class Stopped extends Error { constructor() { super('Stopped.'); } }
 export interface Making { onProgress(fraction: number, entry: number): void; onSound(sound: Stereo): void | Promise<void>; signal?: AbortSignal }
 
+// The browser's half of a render cannot be called off, so a mix that is stopped leaves it to finish unheard.
+const orStopped = <T>(work: Promise<T>, signal?: AbortSignal): Promise<T> => (signal ? Promise.race([work, new Promise<never>((_, reject) => { if (signal.aborted) reject(new Stopped()); signal.addEventListener('abort', () => reject(new Stopped()), { once: true }); })]) : work);
+
 export async function mixDown(set: MixSet, plan: Plan, { onProgress, onSound, signal }: Making): Promise<void> {
-  const limiter = new Limiter(RATE), total = plan.pieces.reduce((sum, piece) => sum + piece.seconds, 0);
-  let kept: Stereo = [new Float32Array(0), new Float32Array(0)], keptAt = 0, before = 0;
+  // A render is half on this page (the notes) and half on the browser's own thread (the effects), so the next song
+  // begins when the one before it is half done. No more than two are ever under way.
+  const far = plan.pieces.map(() => 0), whole = plan.pieces.reduce((sum, piece) => sum + piece.seconds, 0), songs = new Map<number, Promise<Stereo>>();
+  let current = 0;
+  const begin = (index: number) => {
+    const piece = plan.pieces[index];
+    if (!piece || songs.has(index)) return;
+    const entry = set.entries[piece.entry];
+    const song = readied(entry.track).then(parts => renderBars(parts, piece.bars, piece.times, ticksBefore(entry.track, entry.from), fraction => {
+      if (signal?.aborted) { if (fraction <= 0.5) throw new Stopped(); return; }
+      far[index] = fraction;
+      onProgress(plan.pieces.reduce((sum, other, at) => sum + far[at] * other.seconds, 0) / whole, Math.max(0, far.findIndex(done => done < 1)));
+      if (fraction >= 0.5 && index === current) begin(index + 1);
+    }));
+    song.catch(() => undefined);
+    songs.set(index, song);
+  };
+  const limiter = new Limiter(RATE);
+  let kept: Stereo = [new Float32Array(0), new Float32Array(0)], keptAt = 0;
   for (const [index, piece] of plan.pieces.entries()) {
     if (signal?.aborted) throw new Stopped();
-    const entry = set.entries[piece.entry], { track } = entry, from = Math.round(piece.start * RATE);
-    const share = piece.seconds / total, done = before;
-    onProgress(done, index);
-    const sound = await renderBars(await readied(track), piece.bars, piece.times, ticksBefore(track, entry.from), fraction => { if (signal?.aborted) throw new Stopped(); onProgress(done + fraction * share, index); });
-    before += share;
+    current = index;
+    begin(index);
+    if (far[index] >= 0.5) begin(index + 1);
+    const { track } = set.entries[piece.entry], from = Math.round(piece.start * RATE);
+    const sound = await orStopped(songs.get(index)!, signal);
+    songs.delete(index);
     // A song is as loud in one join's preview as in the whole mix, once the whole of it has been measured.
     const level = levels.get(track) ?? loudness(sound, RATE);
     if (piece.bars.length > track.bars.length / 2) levels.set(track, level);
