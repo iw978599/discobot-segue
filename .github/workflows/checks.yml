@@ -24,14 +24,14 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { width: [desktop, phone] }
+      matrix: { width: [desktop, phone, firefox] }
     steps:
       - uses: actions/checkout@v6
         with: { submodules: true, persist-credentials: false }
       - uses: actions/setup-node@v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox
       - run: npm run test:browser -- --project=${{ matrix.width }}
       - if: always()
         uses: actions/upload-artifact@v4
